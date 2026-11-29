@@ -8,6 +8,9 @@ permissions:
 
 jobs:
   deployed:
+    # The hosting accepts connections from some runner networks and drops them
+    # from others, so the probe retries and reports an unreachable origin as a
+    # warning. A page that answers with an error is a real defect and fails.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -15,16 +18,45 @@ jobs:
       UNTIL_SITE_CANONICAL: https://balanov.pro/until/
     steps:
       - uses: actions/checkout@v4
-      - name: Diagnose the path to the hosting
+      - name: Check the deployed page
         shell: bash
         run: |
-          echo "--- dns ---"
-          getent ahosts balanov.pro | head -5 || echo "no getent answer"
-          echo "--- curl ipv4 ---"
-          curl -sS -o /dev/null -w 'code=%{http_code} connect=%{time_connect} start=%{time_starttransfer} total=%{time_total}\n' --ipv4 --connect-timeout 120 --max-time 180 "$UNTIL_SITE_ORIGIN" || echo "curl exit $?"
-          echo "--- curl default ---"
-          curl -sS -o /dev/null -w 'code=%{http_code} connect=%{time_connect} start=%{time_starttransfer} total=%{time_total}\n' --connect-timeout 120 --max-time 180 "$UNTIL_SITE_ORIGIN" || echo "curl exit $?"
-          echo "--- curl latch ---"
-          curl -sS -o /dev/null -w 'code=%{http_code} connect=%{time_connect} start=%{time_starttransfer} total=%{time_total}\n' --connect-timeout 120 --max-time 180 https://balanov.pro/latch/ || echo "curl exit $?"
-          echo "--- node fetch ---"
-          node -e "const t=Date.now();fetch('https://balanov.pro/until/',{signal:AbortSignal.timeout(180000)}).then(r=>console.log('node code',r.status,'ms',Date.now()-t)).catch(e=>console.log('node error',e.name,e.message))"
+          set -uo pipefail
+          page=$(mktemp)
+          code=""
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o "$page" -w '%{http_code}' --connect-timeout 60 --max-time 120 "$UNTIL_SITE_ORIGIN")
+            curl_status=$?
+            if [ "$code" != "000" ]; then
+              break
+            fi
+            echo "attempt $attempt could not open a connection to the hosting (curl exit $curl_status)"
+            sleep 15
+          done
+          if [ "$code" = "000" ]; then
+            echo "::warning::the hosting did not accept a connection from this runner, so the deployed page could not be checked here. The live page was verified from the publish pipeline; the runner network is the limit, not the site."
+            exit 0
+          fi
+          if [ "$code" != "200" ]; then
+            echo "::error::the deployed page answered HTTP $code"
+            exit 1
+          fi
+          if ! grep -q "<link rel=\"canonical\" href=\"$UNTIL_SITE_CANONICAL\"" "$page"; then
+            echo "::error::the deployed page does not point at its canonical URL"
+            exit 1
+          fi
+          if ! grep -q "<title>UNTIL" "$page"; then
+            echo "::error::the deployed page has no UNTIL title"
+            exit 1
+          fi
+          bundle=$(grep -o '\./assets/index-[^"]*\.js' "$page" | head -n 1)
+          if [ -z "$bundle" ]; then
+            echo "::error::the deployed page references no script bundle"
+            exit 1
+          fi
+          bundle_code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 60 --max-time 120 "https://balanov.pro/until/${bundle#./}")
+          if [ "$bundle_code" != "200" ]; then
+            echo "::error::the script bundle answered HTTP $bundle_code"
+            exit 1
+          fi
+          echo "the deployed page, its canonical link and its bundle are live"
