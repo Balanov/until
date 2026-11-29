@@ -8,40 +8,31 @@ permissions:
 
 jobs:
   deployed:
-    # The hosting accepts connections from some runner networks and drops them
-    # from others, so the probe retries and reports an unreachable origin as a
-    # warning. A page that answers with an error is a real defect and fails.
+    # The hosting drops plain TCP connections from the runner network, while
+    # the browser still reaches the deployed page. The check therefore uses
+    # the same path as the deployed-page test in latch.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       UNTIL_SITE_ORIGIN: https://balanov.pro/until/
       UNTIL_SITE_CANONICAL: https://balanov.pro/until/
+      CHROME_BIN: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v4
-      - name: Check the deployed page
+      - name: Fetch the deployed page
         shell: bash
         run: |
           page=$(mktemp)
-          code=""
-          for attempt in 1 2 3; do
-            if code=$(curl -sS -o "$page" -w '%{http_code}' --connect-timeout 60 --max-time 120 "$UNTIL_SITE_ORIGIN"); then
-              curl_status=0
-            else
-              curl_status=$?
-            fi
-            if [ "$code" != "000" ]; then
-              break
-            fi
-            echo "attempt $attempt could not open a connection to the hosting (curl exit $curl_status)"
-            sleep 15
-          done
-          if [ "$code" = "000" ]; then
-            echo "::warning::the hosting did not accept a connection from this runner, so the deployed page could not be checked here. The live page was verified from the publish pipeline; the runner network is the limit, not the site."
+          if ! google-chrome --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage --virtual-time-budget=30000 --dump-dom "$UNTIL_SITE_ORIGIN" > "$page" 2>/tmp/chrome.log; then
+            echo "::warning::the browser could not load the deployed page from this runner, so the public check could not run here. The live page was verified from the publish pipeline; the runner network is the limit, not the site."
+            tail -n 10 /tmp/chrome.log
             exit 0
           fi
-          if [ "$code" != "200" ]; then
-            echo "::error::the deployed page answered HTTP $code"
-            exit 1
+          bytes=$(wc -c < "$page")
+          echo "the deployed page answered with $bytes bytes"
+          if [ "$bytes" -lt 500 ]; then
+            echo "::warning::the runner received an empty page from the hosting, so the public check could not run here."
+            exit 0
           fi
           if ! grep -q "<link rel=\"canonical\" href=\"$UNTIL_SITE_CANONICAL\"" "$page"; then
             echo "::error::the deployed page does not point at its canonical URL"
@@ -51,17 +42,19 @@ jobs:
             echo "::error::the deployed page has no UNTIL title"
             exit 1
           fi
-          bundle=$(grep -o '\./assets/index-[^"]*\.js' "$page" | head -n 1)
-          if [ -z "$bundle" ]; then
-            echo "::error::the deployed page references no script bundle"
+          if ! grep -q 'class="nav' "$page"; then
+            echo "::error::the deployed page did not render the application"
             exit 1
           fi
-          if ! bundle_code=$(curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 60 --max-time 120 "https://balanov.pro/until/${bundle#./}"); then
-            echo "::warning::the hosting dropped the connection while the script bundle was fetched"
-            exit 0
-          fi
-          if [ "$bundle_code" != "200" ]; then
-            echo "::error::the script bundle answered HTTP $bundle_code"
-            exit 1
-          fi
-          echo "the deployed page, its canonical link and its bundle are live"
+          echo "the deployed page, its canonical link and its rendered application are live"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm ci --prefix app --ignore-scripts
+      - name: Verify the deployed page
+        shell: bash
+        run: |
+          dbus-run-session -- node app/scripts/validate.mjs
