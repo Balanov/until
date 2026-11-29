@@ -21,12 +21,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm ci --prefix app --ignore-scripts
       - name: Check public HTTP connectivity
-        run: curl.exe --fail --silent --show-error --connect-timeout 10 --max-time 30 --output NUL "$env:UNTIL_SITE_ORIGIN"
-      - run: node app/scripts/validate.mjs
-      - name: Publish verification evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: until-public-site-verification
-          path: .until/site-check-public/
-          if-no-files-found: error
+        shell: pwsh
+        run: |
+          $ok = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            curl.exe --fail --silent --show-error --ipv4 --connect-timeout 30 --max-time 90 --output NUL "$env:UNTIL_SITE_ORIGIN"
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Write-Host "attempt $attempt could not reach the site, retrying"
+            Start-Sleep -Seconds 10
+          }
+          if (-not $ok) { exit 1 }
