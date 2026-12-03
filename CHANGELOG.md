@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.3.1 — 2026-12-03
+
+### Fixed
+
+- The CLI reports the version of the package it ships in. The version was a separate constant, so the published 0.3.0 build answered 0.2.0; it is read from package.json now, and CI fails if the two ever drift apart again.
+- The npm package until-product-loop is published, and the README points at the install command.
+
+
 ## 0.3.0 — 2026-11-14
 
 The executor can now change code and repair it against the project's own failing check.
