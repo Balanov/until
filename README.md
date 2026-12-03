@@ -16,6 +16,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT license"></a>
     <a href="package.json"><img src="https://img.shields.io/badge/Node.js-24%2B-blue.svg" alt="Node.js 24+"></a>
   </p>
+  <p><code>npm i -g until-product-loop</code></p>
 </div>
 
 **The problem.** Product work stalls between roles: nobody owns the next step, and done is an opinion rather than a check.
@@ -33,6 +34,7 @@
 <div align="center">
   <img src="docs/readme/demo.gif" alt="Published UNTIL proof: six role-separated tasks, repository regression from exit 1 to ACTIVATION_TEST_OK, independent checks and immutable release files" width="100%">
   <p><sub>Published deterministic proof from <a href="app/public/proof.json">app/public/proof.json</a> · 14 / 14 checks. Bounded fixtures, not a business-ROI claim.</sub></p>
+  <p><code>npm i -g until-product-loop</code></p>
 </div>
 
 UNTIL is an open autonomous product framework for owners, CEOs and CPOs who want product work to move without manually coordinating every role. You set the business outcome, metric, budget and risk limits. UNTIL turns real customer or product signals into research, the next priority, a bounded specification, implementation, independent acceptance, a verified local release candidate and the next outcome-driven cycle.
