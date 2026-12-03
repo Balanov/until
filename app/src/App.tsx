@@ -65,10 +65,18 @@ export default function App() {
     load('fixtures/agent-run.json', setAgent)
     load('tests.json', (value: TestReport) => setReports((current) => ({ ...current, tests: value })))
     load('proof.json', (value: ProofReport) => setReports((current) => ({ ...current, proof: value })))
-    fetch('https://api.github.com/repos/Balanov/until', { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(8000) })
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('github'))))
-      .then((value) => { if (active) setRepo({ stars: value.stargazers_count, forks: value.forks_count, live: true }) })
+    // The counters come from the badge service, not the GitHub API: the unauthenticated
+    // API is rate limited per IP and answers 403 to shared addresses, which made the
+    // live page log a console error and broke the browser check.
+    const counters: { stars?: number; forks?: number } = {}
+    const counter = (name: string) => fetch(`https://img.shields.io/github/${name}/Balanov/until.json`, { signal: AbortSignal.timeout(8000) })
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(name))))
+      .then((value) => { counters[name] = Number(value.value) || 0 })
       .catch(() => {})
+    Promise.all([counter('stars'), counter('forks')]).then(() => {
+      if (!active || (counters.stars === undefined && counters.forks === undefined)) return
+      setRepo({ stars: counters.stars ?? 0, forks: counters.forks ?? 0, live: true })
+    })
     return () => { active = false }
   }, [])
 
