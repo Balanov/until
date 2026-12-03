@@ -48,7 +48,13 @@ try {
   await context.addInitScript(() => localStorage.setItem('until-language', 'en'))
   const page = await context.newPage()
   page.setDefaultTimeout(30_000)
-  page.on('console', (message) => { if (message.type() === 'error') report.consoleErrors.push(message.text()) })
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return
+    const source = message.location()?.url || ''
+    if (source && !source.startsWith(origin)) { report.externalWarnings.push(`${source} :: ${message.text()}`); return }
+    if (/api\.github\.com|githubusercontent/i.test(message.text())) { report.externalWarnings.push(message.text()); return }
+    report.consoleErrors.push(message.text())
+  })
   page.on('pageerror', (error) => report.pageErrors.push(error.message))
   page.on('response', (response) => {
     if (response.status() >= 400 && response.url().startsWith(origin)) report.networkErrors.push(`${response.status()} ${response.url()}`)
