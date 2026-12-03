@@ -3,6 +3,7 @@
   <p><strong>Готово означает доказано.</strong></p>
   <p>Доказательная автономная продуктовая работа. Local-first. Model-neutral. MIT.</p>
   <p><a href="README.md">English</a> · <a href="#быстрый-старт">Быстрый старт</a> · <a href="#проверяемые-результаты">Proof</a> · <a href="docs/architecture.md">Архитектура</a> · <a href="https://balanov.pro/until/">Интерактивное доказательство</a></p>
+  <p><code>npm i -g until-product-loop</code></p>
 </div>
 
 **Проблема.** Продуктовая работа встает между ролями: никто не владеет следующим шагом, а «готово» - это мнение, а не проверка.
@@ -28,11 +29,13 @@
 <div align="center">
   <img src="docs/readme/demo.gif" alt="Опубликованный proof UNTIL: шесть ролевых задач, переход теста от exit 1 к ACTIVATION_TEST_OK и неизменяемый release candidate" width="100%">
   <p><sub>Детерминированный proof из <a href="app/public/proof.json">app/public/proof.json</a> · 14 / 14 проверок. Проверка механики, не бизнес-результата.</sub></p>
+  <p><code>npm i -g until-product-loop</code></p>
 </div>
 
 <div align="center">
   <img src="docs/readme/proof.png" alt="Репозиторный proof UNTIL: exit 1 до изменения и ACTIVATION_TEST_OK после, два неизменяемых файла release candidate" width="100%">
   <p><sub>Реальное изменение, независимая приёмка и локальный candidate с фиксированным hash. <a href="app/public/fixtures/repository-run.json">Сырой цикл репозитория</a>.</sub></p>
+  <p><code>npm i -g until-product-loop</code></p>
 </div>
 
 ## Что движется без ручной координации
