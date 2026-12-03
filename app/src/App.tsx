@@ -68,7 +68,7 @@ export default function App() {
     // The counters come from the badge service, not the GitHub API: the unauthenticated
     // API is rate limited per IP and answers 403 to shared addresses, which made the
     // live page log a console error and broke the browser check.
-    const counters: { stars?: number; forks?: number } = {}
+    const counters: Partial<Record<string, number>> = {}
     const counter = (name: string) => fetch(`https://img.shields.io/github/${name}/Balanov/until.json`, { signal: AbortSignal.timeout(8000) })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(name))))
       .then((value) => { counters[name] = Number(value.value) || 0 })
